@@ -7,7 +7,7 @@ import type { WorkflowBoardAction } from "@t3tools/client-runtime/workflows";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -42,15 +42,24 @@ export function WorkflowBoardActions({
     label: "workflow resume",
     reportFailure: false,
   });
-  const [busy, setBusy] = useState(false);
+  // Held from the click until the card's action changes, so an accepted answer cannot be sent
+  // again while the board still shows the old question; a failed one is released to retry.
+  const actionKey =
+    action.kind === "resume" ? `resume:${action.runId}` : `answer:${action.runId}:${action.name}`;
+  const held = useRef<string | null>(null);
+  const [heldKey, setHeldKey] = useState<string | null>(null);
+  const busy = heldKey === actionKey;
   const allowed = action.kind === "answer" ? canAnswer : canResume;
 
   const act = async (title: string, run: () => ReturnType<typeof resume>) => {
-    if (busy) return;
-    setBusy(true);
+    if (held.current === actionKey) return;
+    held.current = actionKey;
+    setHeldKey(actionKey);
     const result = await run();
-    setBusy(false);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result._tag === "Success") return;
+    held.current = null;
+    setHeldKey(null);
+    if (!isAtomCommandInterrupted(result)) {
       toastManager.add(
         stackedThreadToast({
           type: "error",

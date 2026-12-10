@@ -51,12 +51,12 @@ const fieldOf = (
  * What a person fills in to start a run by hand, read from its payload: one input for each simple
  * entry of a flat object. An optional entry the form cannot ask for is left to the workflow's own
  * default; a required one means there is no form. Undefined too for a workflow that starts by
- * itself, which a person does not start.
+ * itself, which a person does not start, and for one that has not opted in with `startFromBoard`.
  */
 export const workflowStartForm = (
-  definition: Pick<WorkflowDefinition, "payload" | "triggers">,
+  definition: Pick<WorkflowDefinition, "payload" | "triggers" | "startFromBoard">,
 ): WorkflowStartForm | undefined => {
-  if (definition.triggers.length > 0) return undefined;
+  if (!definition.startFromBoard || definition.triggers.length > 0) return undefined;
   const root = jsonSchemaOf(definition.payload as Schema.Top);
   if (root.type !== "object" || !isObject(root.properties)) return undefined;
   const required = new Set(Array.isArray(root.required) ? root.required : []);

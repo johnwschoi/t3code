@@ -3,10 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { workflowStartForm } from "./startForm.ts";
 
-const form = (payload: Schema.Top, triggers: ReadonlyArray<unknown> = []) =>
+const form = (payload: Schema.Top, triggers: ReadonlyArray<unknown> = [], startFromBoard = true) =>
   workflowStartForm({
     payload: payload as Schema.Codec<unknown, unknown>,
     triggers: triggers as never,
+    startFromBoard,
   });
 
 describe("workflowStartForm", () => {
@@ -68,5 +69,9 @@ describe("workflowStartForm", () => {
 
   it("offers nothing for a workflow that starts by itself", () => {
     expect(form(Schema.Struct({ task: Schema.String }), [{ kind: "schedule" }])).toBeUndefined();
+  });
+
+  it("offers nothing for a workflow that has not opted in", () => {
+    expect(form(Schema.Struct({ task: Schema.String }), [], false)).toBeUndefined();
   });
 });

@@ -335,6 +335,24 @@ describe("workflowStartInput", () => {
     ).toEqual({ ok: true, input: { task: "Fix it", mode: "research", draft: true, rounds: 3 } });
   });
 
+  it("always sends a required flag, as false when it is unchecked", () => {
+    const required = {
+      fields: [
+        { name: "task", label: "Task", kind: "text", required: true },
+        { name: "confirm", label: "Confirm", kind: "flag", required: true },
+      ],
+    } as const;
+    expect(workflowStartInput(required, { task: "x" })).toEqual({
+      ok: true,
+      input: { task: "x", confirm: false },
+    });
+    expect(workflowStartInput(required, { task: "x", confirm: true })).toEqual({
+      ok: true,
+      input: { task: "x", confirm: true },
+    });
+    expect(workflowStartInput(form, { task: "x" })).toEqual({ ok: true, input: { task: "x" } });
+  });
+
   it("names what is missing or is not a number", () => {
     expect(workflowStartInput(form, { task: "   " })).toEqual({
       ok: false,

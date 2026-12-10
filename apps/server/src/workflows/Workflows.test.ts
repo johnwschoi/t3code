@@ -3987,7 +3987,13 @@ it.effect("a run starts by hand only from a start form, with only the inputs it 
       {
         version: 1,
         payload: Schema.Struct({ note: Schema.String, loud: Schema.optional(Schema.Boolean) }),
+        startFromBoard: true,
       },
+      () => Effect.void,
+    );
+    const closed = workflow(
+      "closed",
+      { version: 1, payload: Schema.Struct({ note: Schema.String }) },
       () => Effect.void,
     );
     const argv = workflow(
@@ -4015,6 +4021,7 @@ it.effect("a run starts by hand only from a start form, with only the inputs it 
           ]),
           [
             ["by-hand", 2],
+            ["closed", undefined],
             ["argv", undefined],
             ["timed", undefined],
           ],
@@ -4039,6 +4046,12 @@ it.effect("a run starts by hand only from a start form, with only the inputs it 
         );
         assert.include(
           yield* Effect.flip(
+            workflows.startByHand("closed", { note: "a" }, { idempotencyKey: "k6" }),
+          ).pipe(Effect.map(refused)),
+          "not started by hand",
+        );
+        assert.include(
+          yield* Effect.flip(
             workflows.startByHand("argv", { argv: ["rm"] }, { idempotencyKey: "k3" }),
           ).pipe(Effect.map(refused)),
           "not started by hand",
@@ -4056,7 +4069,7 @@ it.effect("a run starts by hand only from a start form, with only the inputs it 
           "does not fit",
         );
       }),
-      [byHand, argv, timed],
+      [byHand, closed, argv, timed],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

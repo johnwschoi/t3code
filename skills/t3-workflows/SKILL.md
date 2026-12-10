@@ -85,16 +85,17 @@ Schema.Record(Schema.String, Schema.Number); // two arguments, not an object
 
 `workflow(name, options, body)` registers a workflow and returns a handle you can pass to `invoke`, `start`, `runs`, or `signal`. Each `(name, version)` pair must be unique across all files.
 
-| Option        | Required | Meaning                                                                                                                                                                                     |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`     | Yes      | Integer version. Raise it whenever the body changes (see rules below).                                                                                                                      |
-| `payload`     | Yes      | `Schema` of the run's input.                                                                                                                                                                |
-| `returns`     | No       | `Schema` of the body's return value. If omitted, any JSON value (or `undefined`) is accepted.                                                                                               |
-| `triggers`    | No       | Array of triggers that start runs automatically.                                                                                                                                            |
-| `resumeAfter` | No       | Durations to wait before auto-resuming a paused run. Defaults to `["5 minutes", "20 minutes", "80 minutes"]`. The server checks about every 15 seconds, so shorter waits act as 15 seconds. |
-| `asks`        | No       | The kinds of question it asks, each with a label: `{ feature: "Feature wanted?" }`. An `ask` names one as its `kind`; a question of a kind not listed here shows under Other.               |
-| `concurrency` | No       | At most this many runs of the workflow at once; later ones queue (see Pools and limits).                                                                                                    |
-| `onEnd`       | No       | `(payload, { id, outcome, reason }) => Effect`: cleanup hook run once when the run ends.                                                                                                    |
+| Option           | Required | Meaning                                                                                                                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`        | Yes      | Integer version. Raise it whenever the body changes (see rules below).                                                                                                                      |
+| `payload`        | Yes      | `Schema` of the run's input.                                                                                                                                                                |
+| `returns`        | No       | `Schema` of the body's return value. If omitted, any JSON value (or `undefined`) is accepted.                                                                                               |
+| `triggers`       | No       | Array of triggers that start runs automatically.                                                                                                                                            |
+| `resumeAfter`    | No       | Durations to wait before auto-resuming a paused run. Defaults to `["5 minutes", "20 minutes", "80 minutes"]`. The server checks about every 15 seconds, so shorter waits act as 15 seconds. |
+| `asks`           | No       | The kinds of question it asks, each with a label: `{ feature: "Feature wanted?" }`. An `ask` names one as its `kind`; a question of a kind not listed here shows under Other.               |
+| `startFromBoard` | No       | Set `true` to offer a Board start form derived from a flat, trigger-free `payload`. The server refuses a by-hand start without it.                                                          |
+| `concurrency`    | No       | At most this many runs of the workflow at once; later ones queue (see Pools and limits).                                                                                                    |
+| `onEnd`          | No       | `(payload, { id, outcome, reason }) => Effect`: cleanup hook run once when the run ends.                                                                                                    |
 
 The body is `Effect.fn(function* (payload, run) { … })`, where `run.id` is the run's id. Use `yield*` on every primitive.
 

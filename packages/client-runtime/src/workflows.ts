@@ -224,8 +224,9 @@ export type WorkflowStartInputResult =
     };
 
 /**
- * The payload a start form's values make. An optional input left empty, or a flag left off, is
- * not sent, so the workflow's own default stands.
+ * The payload a start form's values make. An optional input left empty, or an optional flag left off,
+ * is not sent, so the workflow's own default stands. A required flag is always sent: an
+ * unchecked one is false.
  */
 export function workflowStartInput(
   form: Pick<WorkflowStartForm, "fields">,
@@ -237,7 +238,7 @@ export function workflowStartInput(
   for (const field of form.fields) {
     const value = values[field.name];
     if (field.kind === "flag") {
-      if (value === true) input[field.name] = true;
+      if (field.required || value === true) input[field.name] = value === true;
       continue;
     }
     const entered = typeof value === "string" ? value.trim() : "";

@@ -886,6 +886,8 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   /** How long a paused run rests before it is resumed by itself, per pause in a row. */
   readonly resumeAfter: ReadonlyArray<Duration.Input>;
   readonly triggers: ReadonlyArray<ScheduleTrigger | WebhookTrigger | OpenedTrigger>;
+  /** Whether a person may start it from a client's start form. Off unless the workflow says so. */
+  readonly startFromBoard: boolean;
   /** The kinds of question it asks, each with the label a list shows, in the order to show them. */
   readonly asks: AskKinds;
   /** How many of its runs may go on at once; undefined for no limit. */
@@ -1004,6 +1006,11 @@ export const workflow = <P, PI, A = void, AI = void, EndError = never>(
     /** What starts a run by itself. Each must give what `payload` takes. */
     readonly triggers?: ReadonlyArray<Trigger<P>>;
     /**
+     * Offers a start form to clients, derived from `payload`, so a person can start a run from the
+     * Board. Only the inputs the form names are accepted. Without it only the CLI and triggers start it.
+     */
+    readonly startFromBoard?: boolean;
+    /**
      * The kinds of question this workflow asks, each with the label a list shows, in the order
      * to show them: an `ask` names one as its `kind`. A question of a kind that is not here is
      * listed as Other.
@@ -1029,6 +1036,7 @@ export const workflow = <P, PI, A = void, AI = void, EndError = never>(
     "returns",
     "resumeAfter",
     "triggers",
+    "startFromBoard",
     "asks",
     "concurrency",
     "onEnd",
@@ -1067,6 +1075,7 @@ const definitionOf = <P, PI, A, AI, EndError>(
   returns: (options.returns ?? ANY_JSON) as Schema.Codec<unknown, unknown>,
   resumeAfter: options.resumeAfter ?? DEFAULT_RESUME_AFTER,
   triggers: options.triggers ?? [],
+  startFromBoard: options.startFromBoard === true,
   asks: checkAskKinds(name, options.asks),
   concurrency: options.concurrency,
   onEnd:

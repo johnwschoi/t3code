@@ -4,6 +4,7 @@ import {
   type WorkflowRunsSnapshot,
   type WorkflowSummary,
 } from "@t3tools/contracts";
+import { Cause } from "effect";
 import { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -37,6 +38,7 @@ const state = vi.hoisted(() => ({
   live: { query: "live" },
   snapshot: null as unknown,
   denied: false,
+  failing: false,
   commands: [] as unknown[],
 }));
 const allowed = Atom.make(true);
@@ -68,7 +70,9 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => async (value: { readonly input: unknown }) => {
     state.commands.push(value.input);
-    return { _tag: "Success", value: { runId: "started" } };
+    return state.failing
+      ? { _tag: "Failure", cause: Cause.fail(new Error("Refused")) }
+      : { _tag: "Success", value: { runId: "started" } };
   }) as never,
 }));
 vi.mock(import("../../state/query"), async (original) => ({
@@ -228,6 +232,39 @@ describe("WorkflowBoard", () => {
 
     await attention.getByRole("button", { name: "Stop…" }).click();
     expect(onOpenRun).toHaveBeenCalledWith("Plan ready");
+    expect(state.commands).toHaveLength(2);
+  });
+
+  it("keeps an answered question from being answered again until the board changes, but lets a failed one retry", async () => {
+    state.commands = [];
+    state.denied = false;
+    state.snapshot = {
+      workflows: [],
+      runs: [run("Plan ready", { status: "waiting", detail: "accept-plan" })],
+      questions: [
+        {
+          runId: "Plan ready",
+          name: "accept-plan",
+          request: { title: "Build this scope?", choices: ["Build", "Stop"] },
+          askedAt: at(1),
+          thread: null,
+        },
+      ],
+    } satisfies WorkflowRunsSnapshot;
+    await using screen = await render(
+      <WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />,
+    );
+    const build = screen.getByRole("region", { name: "Needs attention" }).getByRole("button", {
+      name: "Build",
+    });
+
+    state.failing = true;
+    await build.click();
+    await expect.element(build).toBeEnabled();
+    state.failing = false;
+    await build.click();
+    expect(state.commands).toHaveLength(2);
+    await expect.element(build).toBeDisabled();
     expect(state.commands).toHaveLength(2);
   });
 
