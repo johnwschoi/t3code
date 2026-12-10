@@ -2584,6 +2584,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.workflowsResume,
       concurrency: workflowRunConcurrency,
     }),
+    // A key makes a double click one run, so starts need no lane of their own.
+    startWorkflowRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workflows:start",
+      tag: WS_METHODS.workflowsStart,
+    }),
     cancelWorkflowRun: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:cancel",
       tag: WS_METHODS.workflowsCancel,

@@ -12,6 +12,7 @@ import {
   type WorkflowRunReference,
   type WorkflowRunsSnapshot,
   type WorkflowRunSubject,
+  type WorkflowStartForm,
   type WorkflowStep,
   type WorkflowSummary,
 } from "@t3tools/contracts";
@@ -168,6 +169,91 @@ export type WorkflowBoardColumn = "working" | "attention" | "done";
 export function workflowBoardColumn(node: WorkflowRunNode): WorkflowBoardColumn {
   if (needsPerson(node)) return "attention";
   return node.run.endedAt === null ? "working" : "done";
+}
+
+/** What a person can do about a piece of work that waits on them, with the server's own words. */
+export type WorkflowBoardAction =
+  | {
+      readonly kind: "answer";
+      readonly runId: string;
+      readonly name: string;
+      readonly title: string;
+      readonly choices: ReadonlyArray<WorkflowQuestionChoice>;
+    }
+  | {
+      readonly kind: "resume";
+      readonly runId: string;
+      /** Why the run paused, as the server worded it. */
+      readonly reason: string | null;
+    };
+
+/**
+ * The first thing holding `node` up: an open question to decide, or a paused run to resume, on
+ * the run itself or below it. Null when nobody holds it up.
+ */
+export function workflowBoardAction(node: WorkflowRunNode): WorkflowBoardAction | null {
+  const [asked] = node.questions;
+  if (asked !== undefined) {
+    const view = readWorkflowQuestion(asked);
+    return {
+      kind: "answer",
+      runId: asked.runId,
+      name: asked.name,
+      title: view.title,
+      choices: view.choices,
+    };
+  }
+  if (node.run.status === "paused") {
+    return { kind: "resume", runId: node.run.runId, reason: node.run.detail?.trim() || null };
+  }
+  for (const child of node.children) {
+    const action = workflowBoardAction(child);
+    if (action !== null) return action;
+  }
+  return null;
+}
+
+export type WorkflowStartInputResult =
+  | { readonly ok: true; readonly input: Readonly<Record<string, string | number | boolean>> }
+  | {
+      readonly ok: false;
+      /** Required inputs left empty. */
+      readonly missing: ReadonlyArray<string>;
+      /** Number inputs that are not numbers. */
+      readonly invalid: ReadonlyArray<string>;
+    };
+
+/**
+ * The payload a start form's values make. An optional input left empty, or a flag left off, is
+ * not sent, so the workflow's own default stands.
+ */
+export function workflowStartInput(
+  form: Pick<WorkflowStartForm, "fields">,
+  values: Readonly<Record<string, string | boolean | undefined>>,
+): WorkflowStartInputResult {
+  const input: Record<string, string | number | boolean> = {};
+  const missing: string[] = [];
+  const invalid: string[] = [];
+  for (const field of form.fields) {
+    const value = values[field.name];
+    if (field.kind === "flag") {
+      if (value === true) input[field.name] = true;
+      continue;
+    }
+    const entered = typeof value === "string" ? value.trim() : "";
+    if (entered === "") {
+      if (field.required) missing.push(field.name);
+    } else if (field.kind === "number") {
+      const number = Number(entered);
+      if (Number.isFinite(number)) input[field.name] = number;
+      else invalid.push(field.name);
+    } else {
+      input[field.name] = entered;
+    }
+  }
+  return missing.length > 0 || invalid.length > 0
+    ? { ok: false, missing, invalid }
+    : { ok: true, input };
 }
 
 /**

@@ -1,5 +1,12 @@
-import { EnvironmentId, type WorkflowRun, type WorkflowRunsSnapshot } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type WorkflowRun,
+  type WorkflowRunsSnapshot,
+  type WorkflowSummary,
+} from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -29,15 +36,41 @@ const run = (runId: string, fields: Partial<WorkflowRun>): WorkflowRun => ({
 const state = vi.hoisted(() => ({
   live: { query: "live" },
   snapshot: null as unknown,
+  denied: false,
+  commands: [] as unknown[],
 }));
+const allowed = Atom.make(true);
+const refused = Atom.make(false);
 
 vi.mock(import("../../state/server"), async (original) => {
   const actual = await original();
   return {
     ...actual,
-    serverEnvironment: { ...actual.serverEnvironment, workflowsLive: (() => state.live) as never },
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      workflowsLive: (() => state.live) as never,
+      startWorkflowRun: {
+        ...actual.serverEnvironment.startWorkflowRun,
+        permissionAtom: () => (state.denied ? refused : allowed),
+      },
+      resumeWorkflowRun: {
+        ...actual.serverEnvironment.resumeWorkflowRun,
+        permissionAtom: () => (state.denied ? refused : allowed),
+      },
+      answerWorkflowQuestion: {
+        ...actual.serverEnvironment.answerWorkflowQuestion,
+        permissionAtom: () => (state.denied ? refused : allowed),
+      },
+    },
   };
 });
+vi.mock(import("../../state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: (() => async (value: { readonly input: unknown }) => {
+    state.commands.push(value.input);
+    return { _tag: "Success", value: { runId: "started" } };
+  }) as never,
+}));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: (() => ({
@@ -91,5 +124,125 @@ describe("WorkflowBoard", () => {
       .getByRole("button", { name: /Bump deps/ })
       .click();
     expect(onOpenRun).toHaveBeenCalledWith("Bump deps");
+  });
+
+  const factory: WorkflowSummary = {
+    name: "swe-task",
+    version: 1,
+    triggers: [],
+    start: {
+      title: "New task",
+      fields: [
+        { name: "task", label: "Task", kind: "text", required: true },
+        {
+          name: "mode",
+          label: "Mode",
+          kind: "choice",
+          required: false,
+          options: ["build", "research"],
+        },
+      ],
+    },
+  };
+
+  it("starts a task from a description alone, and sends an option only when it is chosen", async () => {
+    state.commands = [];
+    state.denied = false;
+    state.snapshot = {
+      workflows: [factory],
+      runs: [],
+      questions: [],
+    } satisfies WorkflowRunsSnapshot;
+    await using screen = await render(
+      <WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />,
+    );
+
+    await screen.getByRole("button", { name: "New task" }).click();
+    // Nothing to fill in before the description.
+    await page.getByRole("button", { name: "Start" }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Fill in Task.");
+    expect(state.commands).toEqual([]);
+
+    await page.getByRole("textbox", { name: "Task" }).fill("  Fix the crash  ");
+    await page.getByRole("button", { name: "Start" }).click();
+    expect(state.commands).toEqual([
+      {
+        workflow: "swe-task",
+        input: { task: "Fix the crash" },
+        idempotencyKey: expect.any(String),
+      },
+    ]);
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("textbox", { name: "Task" }).fill("Look into the crash");
+    await page.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("combobox", { name: "Mode" }).click();
+    await page.getByRole("option", { name: "research" }).click();
+    await page.getByRole("button", { name: "Start" }).click();
+    expect(state.commands.at(-1)).toEqual({
+      workflow: "swe-task",
+      input: { task: "Look into the crash", mode: "research" },
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  it("resumes a paused run and answers a question from its card, but sends a reason to the run", async () => {
+    state.commands = [];
+    state.denied = false;
+    state.snapshot = {
+      workflows: [],
+      runs: [
+        run("Stuck build", { status: "paused", detail: "build" }),
+        run("Plan ready", { status: "waiting", detail: "accept-plan" }),
+      ],
+      questions: [
+        {
+          runId: "Plan ready",
+          name: "accept-plan",
+          request: {
+            title: "Build this scope?",
+            choices: ["Build", "Stop"],
+            choiceDetails: [{ value: "Stop", requireReason: true }],
+          },
+          askedAt: at(1),
+          thread: null,
+        },
+      ],
+    } satisfies WorkflowRunsSnapshot;
+    const onOpenRun = vi.fn();
+    await using screen = await render(
+      <WorkflowBoard environmentId={environmentId} onOpenRun={onOpenRun} />,
+    );
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+
+    await attention.getByRole("button", { name: "Resume" }).click();
+    expect(state.commands).toEqual([{ runId: "Stuck build" }]);
+
+    await attention.getByRole("button", { name: "Build" }).click();
+    expect(state.commands.at(-1)).toEqual({
+      runId: "Plan ready",
+      name: "accept-plan",
+      choice: "Build",
+    });
+
+    await attention.getByRole("button", { name: "Stop…" }).click();
+    expect(onOpenRun).toHaveBeenCalledWith("Plan ready");
+    expect(state.commands).toHaveLength(2);
+  });
+
+  it("leaves starting and deciding off when the connection cannot operate workflows", async () => {
+    state.commands = [];
+    state.denied = true;
+    state.snapshot = {
+      workflows: [factory],
+      runs: [run("Stuck build", { status: "paused" })],
+      questions: [],
+    } satisfies WorkflowRunsSnapshot;
+    await using screen = await render(
+      <WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />,
+    );
+    await expect.element(screen.getByRole("button", { name: "New task" })).toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
   });
 });

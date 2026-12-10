@@ -93,6 +93,15 @@ export class Workflows extends Context.Service<
       },
     ) => Effect.Effect<{ readonly runId: string }, WorkflowError>;
     /**
+     * Start a run as a person does from a workflow's start form: only a workflow that offers one,
+     * with only the inputs it names. The same key is the same run.
+     */
+    readonly startByHand: (
+      workflow: string,
+      input: Schema.Json,
+      options: { readonly idempotencyKey: string },
+    ) => Effect.Effect<{ readonly runId: string }, WorkflowError>;
+    /**
      * Say that something a run waits on happened. `delivered` woke a wait; `buffered` is kept for
      * a wait that has not opened yet, for `ttl` (seven days by default); `already_delivered` is a
      * retry of an id that already woke a wait, so it woke nothing.
@@ -224,6 +233,7 @@ const refuse = Effect.fn("Workflows.disabled")(function* () {
 /** The service with nothing registered and no engine behind it. */
 export const disabled = Workflows.of({
   start: refuse,
+  startByHand: refuse,
   signal: refuse,
   answer: refuse,
   resume: refuse,
@@ -284,6 +294,7 @@ const refuseOff = Effect.fn("Workflows.off")(function* () {
 export const off = Workflows.of({
   ...disabled,
   start: refuseOff,
+  startByHand: refuseOff,
   signal: refuseOff,
   answer: refuseOff,
   resume: refuseOff,

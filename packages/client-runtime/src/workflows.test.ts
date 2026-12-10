@@ -15,6 +15,7 @@ import {
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAgentSummary,
+  workflowBoardAction,
   workflowBoardColumn,
   workflowChip,
   workflowFlowFocus,
@@ -27,6 +28,7 @@ import {
   workflowRunState,
   workflowOneLine,
   workflowSaidStart,
+  workflowStartInput,
   workflowTriggerLine,
 } from "./workflows.ts";
 
@@ -239,6 +241,110 @@ describe("workflowBoardColumn", () => {
       sleeping: "working",
       shipped: "done",
       dropped: "done",
+    });
+  });
+});
+
+describe("workflowBoardAction", () => {
+  const nodes = (runs: ReadonlyArray<WorkflowRun>, questions: ReadonlyArray<WorkflowQuestion>) =>
+    new Map(
+      allWorkflowRunNodes(groupWorkflowRuns([], runs, questions)).map((node) => [
+        node.run.runId,
+        node,
+      ]),
+    );
+
+  it("offers the choices of an open question, and a resume for a paused run", () => {
+    const all = nodes(
+      [
+        run("asking", { status: "waiting" }),
+        run("stuck", { status: "paused", detail: "plan: no default model" }),
+      ],
+      [
+        question("asking", {
+          title: "Build this scope?",
+          choices: ["Build", "Stop"],
+          choiceDetails: [{ value: "Stop", requireReason: true }],
+        }),
+      ],
+    );
+    expect(workflowBoardAction(all.get("asking")!)).toEqual({
+      kind: "answer",
+      runId: "asking",
+      name: "approve",
+      title: "Build this scope?",
+      choices: [
+        { value: "Build", description: null, requireReason: false },
+        { value: "Stop", description: null, requireReason: true },
+      ],
+    });
+    expect(workflowBoardAction(all.get("stuck")!)).toEqual({
+      kind: "resume",
+      runId: "stuck",
+      reason: "plan: no default model",
+    });
+  });
+
+  it("acts on the run below a piece of work that is held up there", () => {
+    const all = nodes(
+      [
+        run("parent", { status: "waiting" }),
+        run("child", { workflow: "build", status: "paused", parentRunId: "parent" }),
+      ],
+      [],
+    );
+    expect(workflowBoardAction(all.get("parent")!)).toEqual({
+      kind: "resume",
+      runId: "child",
+      reason: null,
+    });
+  });
+
+  it("offers nothing for work that no person holds up", () => {
+    const all = nodes([run("busy"), run("shipped", { status: "completed", endedAt: at(1) })], []);
+    expect(workflowBoardAction(all.get("busy")!)).toBeNull();
+    expect(workflowBoardAction(all.get("shipped")!)).toBeNull();
+  });
+});
+
+describe("workflowStartInput", () => {
+  const form = {
+    fields: [
+      { name: "task", label: "Task", kind: "text", required: true },
+      {
+        name: "mode",
+        label: "Mode",
+        kind: "choice",
+        required: false,
+        options: ["build", "research"],
+      },
+      { name: "draft", label: "Draft", kind: "flag", required: false },
+      { name: "rounds", label: "Rounds", kind: "number", required: false },
+    ],
+  } as const;
+
+  it("sends what was filled in and leaves the rest to the workflow's defaults", () => {
+    expect(
+      workflowStartInput(form, { task: "  Fix it  ", mode: "", draft: false, rounds: "" }),
+    ).toEqual({
+      ok: true,
+      input: { task: "Fix it" },
+    });
+    expect(
+      workflowStartInput(form, { task: "Fix it", mode: "research", draft: true, rounds: "3" }),
+    ).toEqual({ ok: true, input: { task: "Fix it", mode: "research", draft: true, rounds: 3 } });
+  });
+
+  it("names what is missing or is not a number", () => {
+    expect(workflowStartInput(form, { task: "   " })).toEqual({
+      ok: false,
+      missing: ["task"],
+      invalid: [],
+    });
+    expect(workflowStartInput(form, { task: "x", rounds: "many" })).toEqual({
+      ok: false,
+      missing: [],
+      invalid: ["rounds"],
     });
   });
 });

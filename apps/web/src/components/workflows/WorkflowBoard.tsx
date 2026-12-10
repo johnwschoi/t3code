@@ -1,5 +1,6 @@
-import { useAtom } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
+  workflowBoardAction,
   workflowRunNow,
   workflowRunState,
   type WorkflowBoardColumn,
@@ -8,7 +9,14 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { BanIcon, CircleAlertIcon, CircleCheckIcon, CircleDashedIcon } from "lucide-react";
+import {
+  BanIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  PlusIcon,
+} from "lucide-react";
+import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
@@ -18,6 +26,8 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { WorkflowBoardActions } from "./WorkflowBoardActions";
+import { workflowStartTitle, WorkflowStartDialog } from "./WorkflowStartDialog";
 import { WorkflowChip } from "./WorkflowRunFeed";
 import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT, WorkflowRunTrack } from "./WorkflowRunProgress";
 import {
@@ -48,6 +58,10 @@ export function WorkflowBoard({
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
   const [filter, setFilter] = useAtom(workflowBoardFilterAtom(environmentId));
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  const canStart = useAtomValue(serverEnvironment.startWorkflowRun.permissionAtom(environmentId));
+  const startable = live.data?.workflows.filter((workflow) => workflow.start !== undefined) ?? [];
+  const [starting, setStarting] = useState<string | null>(null);
+  const starts = startable.find((workflow) => workflow.name === starting) ?? null;
   const board = live.data === null ? null : workflowBoard(live.data, filter);
   const columns: ReadonlyArray<{
     readonly id: WorkflowBoardColumn;
@@ -119,7 +133,28 @@ export function WorkflowBoard({
             {filter.showSkipped ? gt`Hide skipped` : gt`Show ${{ count: board.skipped }} skipped`}
           </Button>
         ) : null}
+        {startable.map((workflow, index) => (
+          <Button
+            key={workflow.name}
+            size="sm"
+            className={index === 0 ? "ms-auto" : undefined}
+            disabled={!canStart}
+            title={canStart ? undefined : gt`Your connection cannot operate workflows`}
+            onClick={() => setStarting(workflow.name)}
+          >
+            <PlusIcon />
+            {workflowStartTitle(workflow)}
+          </Button>
+        ))}
       </div>
+      {starts === null ? null : (
+        <WorkflowStartDialog
+          environmentId={environmentId}
+          workflow={starts}
+          onClose={() => setStarting(null)}
+          onStarted={() => setStarting(null)}
+        />
+      )}
       {board === null ? (
         <p className="p-6 text-sm text-muted-foreground" role="status">
           {gt`Loading workflow runs…`}
@@ -152,6 +187,7 @@ export function WorkflowBoard({
                           node={node}
                           column={column.id}
                           nowMs={nowMs}
+                          environmentId={environmentId}
                           onOpen={() => onOpenRun(node.run.runId)}
                         />
                       </li>
@@ -171,11 +207,13 @@ function BoardCard({
   node,
   column,
   nowMs,
+  environmentId,
   onOpen,
 }: {
   readonly node: WorkflowRunNode;
   readonly column: WorkflowBoardColumn;
   readonly nowMs: number;
+  readonly environmentId: EnvironmentId;
   readonly onOpen: () => void;
 }) {
   const m = useMessages();
@@ -194,39 +232,49 @@ function BoardCard({
         : succeeded
           ? CircleCheckIcon
           : BanIcon;
+  const action = column === "attention" ? workflowBoardAction(node) : null;
   return (
-    <button
-      type="button"
-      data-board-card={node.run.runId}
-      className="flex w-full cursor-pointer flex-col gap-1.5 rounded-md border bg-card p-2.5 text-left text-sm shadow-xs/5 transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      onClick={onOpen}
-    >
-      <span className="flex items-start gap-2">
-        <WorkflowChip name={node.run.workflow} />
-        <span className="min-w-0 flex-1 break-words font-medium">{node.run.title}</span>
-      </span>
-      <span className="flex items-center gap-1.5 text-xs">
-        <Icon
-          aria-hidden
-          className={cn(
-            "size-3.5 shrink-0",
-            column === "done" && succeeded ? "text-success" : WORKFLOW_TONE_TEXT[tone],
-          )}
-        />
-        <span
-          className={cn(
-            "min-w-0 truncate",
-            column === "done" && !succeeded ? "text-muted-foreground" : WORKFLOW_TONE_TEXT[tone],
-          )}
-        >
-          {label}
+    <div className="flex flex-col gap-2 rounded-md border bg-card p-2.5 text-sm shadow-xs/5 transition-colors hover:bg-accent/50">
+      <button
+        type="button"
+        data-board-card={node.run.runId}
+        className="flex w-full cursor-pointer flex-col gap-1.5 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        onClick={onOpen}
+      >
+        <span className="flex items-start gap-2">
+          <WorkflowChip name={node.run.workflow} />
+          <span className="min-w-0 flex-1 break-words font-medium">{node.run.title}</span>
         </span>
-        <span className="ms-auto shrink-0 text-muted-foreground tabular-nums">
-          {formatRelativeTimeLabel(since, nowMs)}
+        <span className="flex items-center gap-1.5 text-xs">
+          <Icon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0",
+              column === "done" && succeeded ? "text-success" : WORKFLOW_TONE_TEXT[tone],
+            )}
+          />
+          <span
+            className={cn(
+              "min-w-0 truncate",
+              column === "done" && !succeeded ? "text-muted-foreground" : WORKFLOW_TONE_TEXT[tone],
+            )}
+          >
+            {label}
+          </span>
+          <span className="ms-auto shrink-0 text-muted-foreground tabular-nums">
+            {formatRelativeTimeLabel(since, nowMs)}
+          </span>
         </span>
-      </span>
-      <span className="line-clamp-2 text-xs text-muted-foreground">{workflowRunNow(node, m)}</span>
-      <WorkflowRunTrack node={node} />
-    </button>
+        {action?.kind === "resume" && action.reason !== null ? null : (
+          <span className="line-clamp-2 text-xs text-muted-foreground">
+            {workflowRunNow(node, m)}
+          </span>
+        )}
+        <WorkflowRunTrack node={node} />
+      </button>
+      {action === null ? null : (
+        <WorkflowBoardActions environmentId={environmentId} action={action} onOpen={onOpen} />
+      )}
+    </div>
   );
 }

@@ -3978,3 +3978,85 @@ it.effect("a run cancelled while its start is in flight never executes a step", 
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("a run starts by hand only from a start form, with only the inputs it names", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    const byHand = workflow(
+      "by-hand",
+      {
+        version: 1,
+        payload: Schema.Struct({ note: Schema.String, loud: Schema.optional(Schema.Boolean) }),
+      },
+      () => Effect.void,
+    );
+    const argv = workflow(
+      "argv",
+      { version: 1, payload: Schema.Struct({ argv: Schema.Array(Schema.String) }) },
+      () => Effect.void,
+    );
+    const timed = workflow(
+      "timed",
+      {
+        version: 1,
+        payload: Schema.Struct({ scheduledAt: Schema.String }),
+        triggers: [every("1 hour")],
+      },
+      () => Effect.void,
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const first = yield* Stream.runHead(Workflows.wholeLists(workflows.watch));
+        assert.deepEqual(
+          Option.getOrThrow(first).workflows.map((summary) => [
+            summary.name,
+            summary.start?.fields.length,
+          ]),
+          [
+            ["by-hand", 2],
+            ["argv", undefined],
+            ["timed", undefined],
+          ],
+        );
+        const started = yield* workflows.startByHand(
+          "by-hand",
+          { note: "a" },
+          { idempotencyKey: "k1" },
+        );
+        const again = yield* workflows.startByHand(
+          "by-hand",
+          { note: "a" },
+          { idempotencyKey: "k1" },
+        );
+        assert.equal(again.runId, started.runId);
+        const refused = (error: Workflows.WorkflowError) => error.message;
+        assert.include(
+          yield* Effect.flip(
+            workflows.startByHand("by-hand", { note: "a", extra: 1 }, { idempotencyKey: "k2" }),
+          ).pipe(Effect.map(refused)),
+          "no extra",
+        );
+        assert.include(
+          yield* Effect.flip(
+            workflows.startByHand("argv", { argv: ["rm"] }, { idempotencyKey: "k3" }),
+          ).pipe(Effect.map(refused)),
+          "not started by hand",
+        );
+        assert.include(
+          yield* Effect.flip(workflows.startByHand("timed", {}, { idempotencyKey: "k4" })).pipe(
+            Effect.map(refused),
+          ),
+          "not started by hand",
+        );
+        assert.include(
+          yield* Effect.flip(workflows.startByHand("by-hand", {}, { idempotencyKey: "k5" })).pipe(
+            Effect.map(refused),
+          ),
+          "does not fit",
+        );
+      }),
+      [byHand, argv, timed],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

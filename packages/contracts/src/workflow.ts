@@ -125,6 +125,32 @@ export const WorkflowHook = Schema.Struct({
 });
 export type WorkflowHook = typeof WorkflowHook.Type;
 
+/** One input of a workflow's start form, read from its payload. */
+export const WorkflowStartField = Schema.Struct({
+  /** The payload key this value goes under. */
+  name: Schema.String,
+  label: Schema.String,
+  description: Schema.optional(Schema.String),
+  kind: Schema.Literals(["text", "choice", "flag", "number"]),
+  /** An optional field left empty is not sent, so the workflow's own default applies. */
+  required: Schema.Boolean,
+  /** The values of a `choice`, in the order to offer them. */
+  options: Schema.optional(Schema.Array(Schema.String)),
+});
+export type WorkflowStartField = typeof WorkflowStartField.Type;
+
+/**
+ * How a person starts a run by hand: the inputs of a payload that is flat and simple enough to
+ * ask for in a form. Absent for a workflow that triggers by itself or whose payload is not.
+ */
+export const WorkflowStartForm = Schema.Struct({
+  /** What the action is called, such as "New task". Absent: the workflow's name. */
+  title: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  fields: Schema.Array(WorkflowStartField),
+});
+export type WorkflowStartForm = typeof WorkflowStartForm.Type;
+
 /** What a client shows of workflows: recent runs, newest first, and the questions still open. */
 /** A workflow this server has registered, at its newest version, and what starts it. */
 export const WorkflowSummary = Schema.Struct({
@@ -134,6 +160,7 @@ export const WorkflowSummary = Schema.Struct({
   triggers: Schema.Array(Schema.String),
   /** The kinds of question it declares, in that order, each with its label. Absent when none. */
   asks: Schema.optional(Schema.Array(Schema.Struct({ kind: Schema.String, label: Schema.String }))),
+  start: Schema.optional(WorkflowStartForm),
 });
 export type WorkflowSummary = typeof WorkflowSummary.Type;
 
@@ -374,6 +401,18 @@ export const WorkflowAnswerInput = Schema.Struct({
 });
 
 export const WorkflowRunResumeInput = Schema.Struct({ runId: Schema.String });
+
+/**
+ * A run a person starts from a workflow's start form. The key makes a retry or a double click one
+ * run; the client makes a new one for each form it submits.
+ */
+export const WorkflowRunStartInput = Schema.Struct({
+  workflow: Schema.String,
+  input: Schema.Json,
+  idempotencyKey: Schema.String,
+});
+export const WorkflowRunStarted = Schema.Struct({ runId: Schema.String });
+export type WorkflowRunStarted = typeof WorkflowRunStarted.Type;
 
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,

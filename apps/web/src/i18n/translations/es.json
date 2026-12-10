@@ -23220,5 +23220,15 @@
   "cdd73cd48ca62690": "Terminada",
   "74e20f1a5238d9f5": "Nada ha terminado.",
   "f959b1a40607ecd4": "Cargando ejecuciones de flujos de trabajo…",
-  "6c57f7780ea0b65b": "Tablero"
+  "6c57f7780ea0b65b": "Tablero",
+  "1b7122dc7d353466": "Your connection cannot operate workflows",
+  "12874053a576c600": "Run the step that failed again",
+  "371d0bd38a20f5d9": "Resume",
+  "51eda70bf146cfcb": "Needs a reason: opens the run",
+  "d5c3087874b4aaba": "Could not send the answer",
+  "3669a018a36294be": ["Fill in ", ["names"], "."],
+  "930d8d5f36d8c908": [["names"], " must be a number."],
+  "b5b6d296f1bab98c": "Could not start the run.",
+  "9bb675a79e9e2647": "Hide options",
+  "b72e8f72cbb9e9b3": "Start"
 }

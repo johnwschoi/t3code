@@ -60,6 +60,7 @@ import {
 } from "./workflow.ts";
 import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
+import { workflowStartForm } from "./startForm.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
 import {
@@ -417,6 +418,30 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         }
       }
       return { runId };
+    },
+  );
+
+  const startByHand: Workflows["Service"]["startByHand"] = Effect.fn("Workflows.startByHand")(
+    function* (name, input, options) {
+      const found = latest(name);
+      if (found === undefined) return yield* new WorkflowNotRegisteredError({ workflow: name });
+      const form = workflowStartForm(found[0]);
+      if (form === undefined) {
+        return yield* new WorkflowInputError({
+          problem: `Workflow ${name} is not started by hand. Start it from its own trigger or the CLI.`,
+        });
+      }
+      const named = new Set(form.fields.map((field) => field.name));
+      const unknown =
+        input !== null && typeof input === "object" && !Array.isArray(input)
+          ? Object.keys(input).filter((key) => !named.has(key))
+          : ["input"];
+      if (unknown.length > 0) {
+        return yield* new WorkflowInputError({
+          problem: `Workflow ${name}'s start form has no ${unknown.join(", ")}.`,
+        });
+      }
+      return yield* start(name, input, { idempotencyKey: options.idempotencyKey });
     },
   );
 
@@ -1028,6 +1053,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const summaries = [...new Set(registered.map(([definition]) => definition.name))].flatMap(
     (name) => {
       const found = latest(name);
+      const startForm = found === undefined ? undefined : workflowStartForm(found[0]);
       return found === undefined
         ? []
         : [
@@ -1035,6 +1061,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
               name,
               version: found[0].version,
               triggers: found[0].triggers.map(triggerText),
+              ...(startForm === undefined ? {} : { start: startForm }),
               ...(Object.keys(found[0].asks).length === 0
                 ? {}
                 : {
@@ -1501,6 +1528,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
 
   return Workflows.of({
     start,
+    startByHand,
     hooks: Effect.succeed(hooks.map(({ workflow, name, path }) => ({ workflow, name, path }))),
     // A cancelled run whose cleanup has not worked yet still needs its version to run it.
     unfinished: Effect.map(
