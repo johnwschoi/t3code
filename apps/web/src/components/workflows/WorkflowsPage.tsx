@@ -32,6 +32,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
+import { WorkflowBoard } from "./WorkflowBoard";
 import { WorkflowInbox } from "./WorkflowInbox";
 import {
   activeWorkflowPaneTab,
@@ -50,9 +51,9 @@ export interface WorkflowsSearch extends WorkflowPaneState {
   /** Show the definition files instead of the runs: all of them, or `file` in the editor. */
   readonly definitions?: boolean;
   readonly file?: string | undefined;
-  /** Only what needs you, worked through as a queue, instead of every run. */
-  readonly view?: "queue";
-  /** The picked question's run shows in place of the question. */
+  /** Only what needs you, worked through as a queue, or every run as columns, instead of a list. */
+  readonly view?: "queue" | "board";
+  /** The picked question's run shows in place of the question. Only in the queue. */
   readonly detail?: "run";
 }
 
@@ -100,14 +101,16 @@ export function WorkflowsPage() {
   const run = search.run === undefined ? {} : { run: search.run };
   const editing = search.definitions === true || search.file !== undefined;
   const queue = search.view === "queue" && !editing;
+  const board = search.view === "board" && !editing;
   const scopeView = queue ? { view: "queue" as const } : {};
   const runOpen = search.detail === "run";
   // Opening or closing what is in place of a question keeps the list, with its place, under it.
   const stay = { ...scopeView, ...(runOpen ? { detail: "run" as const } : {}) };
   // The two views are one list in two scopes; the list keeps its own pick across the switch.
-  const switchView = (next: "all" | "queue") => {
-    if ((next === "queue") === queue) return;
-    go({ ...env, ...(next === "queue" ? { view: "queue" as const } : {}) });
+  const shownView = queue ? "queue" : board ? "board" : "all";
+  const switchView = (next: "all" | "queue" | "board") => {
+    if (next === shownView) return;
+    go({ ...env, ...(next === "all" ? {} : { view: next }) });
   };
   // A run opened in place of its question is a step Browser Back undoes; closing it does the same.
   const router = useRouter();
@@ -317,9 +320,11 @@ export function WorkflowsPage() {
               <ToggleGroup
                 aria-label={gt`How to show workflows`}
                 size="sm"
-                value={[queue ? "queue" : "all"]}
+                value={[shownView]}
                 onValueChange={(next) => {
-                  if (next[0] === "queue" || next[0] === "all") switchView(next[0]);
+                  if (next[0] === "queue" || next[0] === "all" || next[0] === "board") {
+                    switchView(next[0]);
+                  }
                 }}
               >
                 <Toggle value="queue">
@@ -329,6 +334,9 @@ export function WorkflowsPage() {
                 </Toggle>
                 <Toggle value="all">
                   <T context="every workflow run">All runs</T>
+                </Toggle>
+                <Toggle value="board">
+                  <T context="every workflow run, as columns by where it stands">Board</T>
                 </Toggle>
               </ToggleGroup>
             )}
@@ -389,6 +397,12 @@ export function WorkflowsPage() {
             <WorkflowsEmpty
               title={gt`No environment connected`}
               description={gt`Connect an environment to see its workflow runs.`}
+            />
+          ) : board ? (
+            <WorkflowBoard
+              key={environmentId}
+              environmentId={environmentId}
+              onOpenRun={(runId) => go({ ...env, run: runId })}
             />
           ) : (
             <WorkflowInbox

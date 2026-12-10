@@ -15,6 +15,7 @@ import {
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAgentSummary,
+  workflowBoardColumn,
   workflowChip,
   workflowFlowFocus,
   workflowPausedBeat,
@@ -209,6 +210,36 @@ describe("the list of runs", () => {
       ),
     ).all;
     expect(ids(invoked.filter((node) => workflowRunInvolves(node, "check")))).toEqual(["parent"]);
+  });
+});
+
+describe("workflowBoardColumn", () => {
+  it("puts a piece of work where a person would look for it", () => {
+    const groups = groupWorkflowRuns(
+      [],
+      [
+        run("sleeping", { status: "waiting", detail: "sleep night" }),
+        run("asking", { status: "waiting", detail: "approve" }),
+        run("stuck", { status: "paused" }),
+        run("parent", { status: "waiting" }),
+        run("child", { workflow: "check", status: "waiting", parentRunId: "parent" }),
+        run("shipped", { status: "completed", endedAt: at(1) }),
+        run("dropped", { status: "cancelled", endedAt: at(1) }),
+      ],
+      [question("asking"), question("child")],
+    );
+    const columns = Object.fromEntries(
+      allWorkflowRunNodes(groups).map((node) => [node.run.runId, workflowBoardColumn(node)]),
+    );
+    expect(columns).toEqual({
+      asking: "attention",
+      stuck: "attention",
+      parent: "attention",
+      child: "attention",
+      sleeping: "working",
+      shipped: "done",
+      dropped: "done",
+    });
   });
 });
 

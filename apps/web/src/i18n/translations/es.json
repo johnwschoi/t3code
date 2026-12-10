@@ -23213,5 +23213,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % usado entre ", ["accounts"], " cuentas"],
   "39b83a62239554fc": "Restablecer la dirección de las barras de límites de uso al valor predeterminado",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"]
+  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
+  "5ebfc5c0e463fa78": "Trabajando",
+  "d7f98b25055ea418": "No hay nada en ejecución.",
+  "b460586297202ee2": "Requiere atención",
+  "cdd73cd48ca62690": "Terminada",
+  "74e20f1a5238d9f5": "Nada ha terminado.",
+  "f959b1a40607ecd4": "Cargando ejecuciones de flujos de trabajo…",
+  "6c57f7780ea0b65b": "Tablero"
 }

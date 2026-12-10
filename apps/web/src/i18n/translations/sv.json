@@ -23054,5 +23054,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
-  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"]
+  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
+  "5ebfc5c0e463fa78": "Arbetar",
+  "d7f98b25055ea418": "Inget pågår.",
+  "b460586297202ee2": "Behöver åtgärdas",
+  "cdd73cd48ca62690": "Klar",
+  "74e20f1a5238d9f5": "Inget har avslutats.",
+  "f959b1a40607ecd4": "Läser in arbetsflödeskörningar…",
+  "6c57f7780ea0b65b": "Tavla"
 }

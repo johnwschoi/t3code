@@ -23221,5 +23221,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% usado em ", ["accounts"], " contas"],
   "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"]
+  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
+  "5ebfc5c0e463fa78": "Trabalhando",
+  "d7f98b25055ea418": "Nada em execução.",
+  "b460586297202ee2": "Precisa de atenção",
+  "cdd73cd48ca62690": "Concluída",
+  "74e20f1a5238d9f5": "Nada foi concluído.",
+  "f959b1a40607ecd4": "Carregando execuções de workflow…",
+  "6c57f7780ea0b65b": "Quadro"
 }

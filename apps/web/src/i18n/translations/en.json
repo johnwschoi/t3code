@@ -22913,5 +22913,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "39b83a62239554fc": "Reset usage limit bar direction to default",
   "1d28859f957f9a4b": "Used",
-  "4817dcff4ca87b3a": [["elapsed"], "% used by now"]
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
+  "5ebfc5c0e463fa78": "Working",
+  "d7f98b25055ea418": "Nothing is running.",
+  "b460586297202ee2": "Needs attention",
+  "cdd73cd48ca62690": "Done",
+  "74e20f1a5238d9f5": "Nothing has ended.",
+  "f959b1a40607ecd4": "Loading workflow runs…",
+  "6c57f7780ea0b65b": "Board"
 }

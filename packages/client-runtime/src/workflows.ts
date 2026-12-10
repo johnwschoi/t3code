@@ -162,6 +162,14 @@ export interface WorkflowRunGroups {
 const needsPerson = (node: WorkflowRunNode): boolean =>
   node.questions.length > 0 || node.run.status === "paused" || node.children.some(needsPerson);
 
+export type WorkflowBoardColumn = "working" | "attention" | "done";
+
+/** Where a piece of work stands: waiting on a person, still under way, or ended. */
+export function workflowBoardColumn(node: WorkflowRunNode): WorkflowBoardColumn {
+  if (needsPerson(node)) return "attention";
+  return node.run.endedAt === null ? "working" : "done";
+}
+
 /**
  * The list a person reads: what waits on them first, then each workflow with its runs. A run
  * that another invoked sits under that one, so a piece of work is one entry, and a workflow that
@@ -216,8 +224,9 @@ export function groupWorkflowRuns(
     return made;
   };
   for (const root of roots.map(node)) {
-    if (needsPerson(root)) needsYou.push(root);
-    else if (root.run.endedAt === null) sectionOf(root.run.workflow).active.push(root);
+    const column = workflowBoardColumn(root);
+    if (column === "attention") needsYou.push(root);
+    else if (column === "working") sectionOf(root.run.workflow).active.push(root);
     else sectionOf(root.run.workflow).finished.push(root);
   }
   const registered = new Map(workflows.map((workflow) => [workflow.name, workflow] as const));

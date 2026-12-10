@@ -23284,5 +23284,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
-  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"]
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
+  "5ebfc5c0e463fa78": "Arbeitet",
+  "d7f98b25055ea418": "Nichts läuft.",
+  "b460586297202ee2": "Erfordert Aufmerksamkeit",
+  "cdd73cd48ca62690": "Fertig",
+  "74e20f1a5238d9f5": "Nichts ist beendet.",
+  "f959b1a40607ecd4": "Workflow-Ausführungen werden geladen…",
+  "6c57f7780ea0b65b": "Board"
 }
