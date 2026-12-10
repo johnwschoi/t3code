@@ -45,7 +45,9 @@ export function WorkflowBoardActions({
   // Held from the click until the card's action changes, so an accepted answer cannot be sent
   // again while the board still shows the old question; a failed one is released to retry.
   const actionKey =
-    action.kind === "resume" ? `resume:${action.runId}` : `answer:${action.runId}:${action.name}`;
+    action.kind === "resume"
+      ? `resume:${action.runId}:${action.pause}`
+      : `answer:${action.runId}:${action.name}`;
   const held = useRef<string | null>(null);
   const [heldKey, setHeldKey] = useState<string | null>(null);
   const busy = heldKey === actionKey;

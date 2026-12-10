@@ -282,6 +282,7 @@ describe("workflowBoardAction", () => {
       kind: "resume",
       runId: "stuck",
       reason: "plan: no default model",
+      pause: "0:2026-11-01T00:00:00.000Z",
     });
   });
 
@@ -297,6 +298,7 @@ describe("workflowBoardAction", () => {
       kind: "resume",
       runId: "child",
       reason: null,
+      pause: "0:2026-11-01T00:00:00.000Z",
     });
   });
 

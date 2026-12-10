@@ -185,6 +185,8 @@ export type WorkflowBoardAction =
       readonly runId: string;
       /** Why the run paused, as the server worded it. */
       readonly reason: string | null;
+      /** Which pause this is: a run that pauses again for the same reason is a new one. */
+      readonly pause: string;
     };
 
 /**
@@ -204,7 +206,12 @@ export function workflowBoardAction(node: WorkflowRunNode): WorkflowBoardAction 
     };
   }
   if (node.run.status === "paused") {
-    return { kind: "resume", runId: node.run.runId, reason: node.run.detail?.trim() || null };
+    return {
+      kind: "resume",
+      runId: node.run.runId,
+      reason: node.run.detail?.trim() || null,
+      pause: `${node.run.pauses}:${node.run.updatedAt}`,
+    };
   }
   for (const child of node.children) {
     const action = workflowBoardAction(child);

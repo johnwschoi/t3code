@@ -235,6 +235,44 @@ describe("WorkflowBoard", () => {
     expect(state.commands).toHaveLength(2);
   });
 
+  it("lets Resume be pressed again when a run pauses again for the same reason, once per pause", async () => {
+    state.commands = [];
+    state.denied = false;
+    state.failing = false;
+    const pausedTwice = (pauses: number, minute: number) =>
+      ({
+        workflows: [],
+        runs: [
+          run("Stuck build", { status: "paused", detail: "build", pauses, updatedAt: at(minute) }),
+        ],
+        questions: [],
+      }) satisfies WorkflowRunsSnapshot;
+    const board = <WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />;
+    state.snapshot = pausedTwice(1, 1);
+    await using screen = await render(board);
+    const resume = screen
+      .getByRole("region", { name: "Needs attention" })
+      .getByRole("button", { name: "Resume" });
+
+    await resume.click();
+    await expect.element(resume).toBeDisabled();
+    (resume.element() as HTMLElement).click();
+    expect(state.commands).toEqual([{ runId: "Stuck build" }]);
+
+    // The same pause seen again, as on any refresh, stays held.
+    await screen.rerender(<WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />);
+    await expect.element(resume).toBeDisabled();
+
+    // Paused again before the board ever saw it run: a new pause with the same words.
+    state.snapshot = pausedTwice(2, 2);
+    await screen.rerender(board);
+    await expect.element(resume).toBeEnabled();
+    await resume.click();
+    await expect.element(resume).toBeDisabled();
+    (resume.element() as HTMLElement).click();
+    expect(state.commands).toEqual([{ runId: "Stuck build" }, { runId: "Stuck build" }]);
+  });
+
   it("keeps an answered question from being answered again until the board changes, but lets a failed one retry", async () => {
     state.commands = [];
     state.denied = false;
