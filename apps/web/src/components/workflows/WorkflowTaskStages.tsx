@@ -60,7 +60,7 @@ export function useStageThread(environmentId: EnvironmentId, thread: TaskStage["
 }
 
 /** The model a stage actually runs on: the thread's own, else what the run asked for. */
-export function useActualModel(
+function useActualModel(
   environmentId: EnvironmentId,
   stage: TaskStage,
   requested: TaskRoute | null,

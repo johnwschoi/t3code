@@ -213,8 +213,9 @@ describe("buildTaskDetail", () => {
           stages: {
             planner: {
               model: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+              modelSource: "profile:strict",
               instructions: { source: "profile:strict", bytes: 120 },
-              mcpServers: { names: ["a"], enforcement: "enforced" },
+              mcpServers: { names: ["a"], enforcement: "enforced", note: "Covers settings only." },
               skills: { names: null, enforcement: "inherited" },
             },
             builder: {},
@@ -227,9 +228,10 @@ describe("buildTaskDetail", () => {
     expect(stageConfig?.stages[0]).toMatchObject({
       role: "planner",
       model: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+      modelSource: "profile:strict",
       instructions: { source: "profile:strict", bytes: 120 },
-      mcpServers: { names: ["a"], enforcement: "enforced" },
-      skills: { names: null, enforcement: "inherited" },
+      mcpServers: { names: ["a"], enforcement: "enforced", note: "Covers settings only." },
+      skills: { names: null, enforcement: "inherited", note: null },
     });
     expect(stageConfig?.stages[1]).toMatchObject({ role: "builder", model: null });
   });

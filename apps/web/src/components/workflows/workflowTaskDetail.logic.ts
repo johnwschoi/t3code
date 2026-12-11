@@ -83,6 +83,8 @@ export interface TaskRoute {
 export interface TaskStageConfig {
   readonly role: TaskRole;
   readonly model: TaskRoute | null;
+  /** Where the model came from: task, profile:<name>, default or project. */
+  readonly modelSource: string | null;
   readonly instructions: { readonly source: string; readonly bytes: number | null } | null;
   readonly mcpServers: TaskToolSet | null;
   readonly skills: TaskToolSet | null;
@@ -92,6 +94,8 @@ export interface TaskToolSet {
   /** Null: whatever the harness inherits. */
   readonly names: ReadonlyArray<string> | null;
   readonly enforcement: string | null;
+  /** What the limit does not cover, as the runtime recorded it. */
+  readonly note: string | null;
 }
 
 export interface TaskSettings {
@@ -221,7 +225,11 @@ function planOf(step: WorkflowStep | undefined): TaskPlan | null {
 
 function toolSetOf(value: unknown): TaskToolSet | null {
   if (!isRecord(value)) return null;
-  return { names: textsOf(value.names), enforcement: textOf(value.enforcement) };
+  return {
+    names: textsOf(value.names),
+    enforcement: textOf(value.enforcement),
+    note: textOf(value.note),
+  };
 }
 
 function stageConfigOf(steps: ReadonlyArray<WorkflowStep>): TaskSettings["stageConfig"] {
@@ -238,6 +246,7 @@ function stageConfigOf(steps: ReadonlyArray<WorkflowStep>): TaskSettings["stageC
         {
           role,
           model: routeOf(entry.model),
+          modelSource: textOf(entry.modelSource),
           instructions:
             instructions === null || textOf(instructions.source) === null
               ? null

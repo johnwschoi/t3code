@@ -191,6 +191,75 @@ describe("WorkflowBoard", () => {
     });
   });
 
+  it("groups a task's per-stage settings by role and sends only what was set", async () => {
+    state.commands = [];
+    state.denied = false;
+    const stage = (role: string) => [
+      {
+        name: `${role}Model`,
+        label: `${role} · Model`,
+        kind: "choice",
+        required: false,
+        options: ["Claude · Haiku 5.5"],
+      },
+      {
+        name: `${role}Instructions`,
+        label: `${role} · Instructions`,
+        kind: "text",
+        required: false,
+      },
+      { name: `${role}Skills`, label: `${role} · Skills`, kind: "text", required: false },
+      { name: `${role}McpServers`, label: `${role} · MCP servers`, kind: "text", required: false },
+    ];
+    state.snapshot = {
+      workflows: [
+        {
+          ...factory,
+          version: 2,
+          start: {
+            title: "New task",
+            fields: [
+              { name: "task", label: "Task", kind: "text", required: true },
+              { name: "profile", label: "Profile", kind: "text", required: false },
+              ...["planner", "builder", "verifier", "reviewer"].flatMap(stage),
+            ],
+          },
+        },
+      ],
+      runs: [],
+      questions: [],
+    } as WorkflowRunsSnapshot;
+    await using screen = await render(
+      <WorkflowBoard environmentId={environmentId} onOpenRun={vi.fn()} />,
+    );
+
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("textbox", { name: "Task" }).fill("Fix the crash");
+    await page.getByRole("button", { name: "Options" }).click();
+    // Four collapsed sections, not sixteen inputs.
+    for (const role of ["Planner", "Builder", "Verifier", "Reviewer"]) {
+      await expect.element(page.getByRole("button", { name: role })).toBeVisible();
+    }
+    await expect.element(page.getByLabelText("Instructions")).not.toBeInTheDocument();
+
+    await page.getByRole("button", { name: "Builder" }).click();
+    const instructions = page.getByLabelText("Instructions");
+    await expect.element(instructions).toHaveProperty("tagName", "TEXTAREA");
+    await instructions.fill("## Style\n\nKeep diffs small.");
+    await page.getByRole("button", { name: "None" }).first().click();
+    await expect.element(page.getByRole("button", { name: "Builder 2 set" })).toBeVisible();
+    await page.getByRole("button", { name: "Start" }).click();
+    expect(state.commands.at(-1)).toEqual({
+      workflow: "swe-task",
+      input: {
+        task: "Fix the crash",
+        builderInstructions: "## Style\n\nKeep diffs small.",
+        builderSkills: "none",
+      },
+      idempotencyKey: expect.any(String),
+    });
+  });
+
   it("resumes a paused run and answers a question from its card, but sends a reason to the run", async () => {
     state.commands = [];
     state.denied = false;

@@ -40,6 +40,7 @@ import {
   type TaskRoute,
   type TaskStage,
   type TaskStageConfig,
+  type TaskToolSet,
 } from "./workflowTaskDetail.logic";
 
 const TEXT_SHOWN = 700;
@@ -594,15 +595,21 @@ function AgentSettings({
   const roleLabel = useRoleLabel();
   const first = thread.stages[0];
   const shell = useQuietThreadShell(thread.ref);
-  const facts: ReadonlyArray<readonly [string, string | null]> = [
+  const recorded = config?.model ?? null;
+  const facts: ReadonlyArray<
+    readonly [string, string | null] | readonly [string, string | null, string | null]
+  > = [
     [
       gt`Model`,
-      shell === null
-        ? requested === null
-          ? null
-          : gt`${{ model: formatModelSlugName(requested.model) }} (as asked; thread not loaded)`
-        : `${formatModelSlugName(shell.modelSelection.model)} · ${shell.modelSelection.instanceId}`,
+      shell !== null
+        ? `${formatModelSlugName(shell.modelSelection.model)} · ${shell.modelSelection.instanceId}`
+        : recorded !== null
+          ? gt`${{ model: formatModelSlugName(recorded.model) }} (recorded; thread not loaded)`
+          : requested === null
+            ? null
+            : gt`${{ model: formatModelSlugName(requested.model) }} (as asked; thread not loaded)`,
     ],
+    [gt`Model source`, modelSourceText(config?.modelSource ?? null, gt)],
     [
       gt`Asked for`,
       requested === null || shell === null || requested.model === shell.modelSelection.model
@@ -623,10 +630,17 @@ function AgentSettings({
           ? config.instructions.source
           : gt`${{ source: config.instructions.source }}, ${{ bytes: config.instructions.bytes }} bytes`,
     ],
-    [gt`MCP servers`, toolSetText(config?.mcpServers ?? null, gt`inherited`)],
-    [gt`Skills`, toolSetText(config?.skills ?? null, gt`inherited`)],
+    [
+      gt`MCP servers`,
+      toolLimitText(config?.mcpServers ?? null, gt),
+      config?.mcpServers?.note ?? null,
+    ],
+    [gt`Skills`, toolLimitText(config?.skills ?? null, gt), config?.skills?.note ?? null],
   ];
-  const known = facts.filter((row): row is readonly [string, string] => row[1] !== null);
+  const known = facts.filter(
+    (row): row is readonly [string, string] | readonly [string, string, string | null] =>
+      row[1] !== null,
+  );
   return (
     <div className="rounded-md border bg-card p-2.5 text-xs">
       <p className="mb-1 font-medium">
@@ -636,10 +650,13 @@ function AgentSettings({
         <p className="text-muted-foreground">{gt`Nothing recorded.`}</p>
       ) : (
         <dl className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-0.5">
-          {known.map(([label, value]) => (
+          {known.map(([label, value, note]) => (
             <div key={label} className="contents">
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="break-words">{value}</dd>
+              <dd className="break-words">
+                <span>{value}</span>
+                {note == null ? null : <span className="block text-muted-foreground">{note}</span>}
+              </dd>
             </div>
           ))}
         </dl>
@@ -648,16 +665,21 @@ function AgentSettings({
   );
 }
 
-function toolSetText(
-  tools: {
-    readonly names: ReadonlyArray<string> | null;
-    readonly enforcement: string | null;
-  } | null,
-  inherited: string,
-): string | null {
+function toolLimitText(tools: TaskToolSet | null, gt: ReturnType<typeof useGT>): string | null {
   if (tools === null) return null;
-  const names = tools.names === null ? inherited : tools.names.join(", ") || "–";
-  return tools.enforcement === null ? names : `${names} (${tools.enforcement})`;
+  if (tools.names === null) return gt`Inherited: as configured in settings`;
+  const limit = tools.names.length === 0 ? gt`None` : gt`Only ${{ names: tools.names.join(", ") }}`;
+  return tools.enforcement === "enforced" ? limit : gt`${{ limit }} (not enforced)`;
+}
+
+function modelSourceText(source: string | null, gt: ReturnType<typeof useGT>): string | null {
+  if (source === null) return null;
+  if (source === "task") return gt`Chosen for this task`;
+  if (source === "default") return gt`Workflow default`;
+  if (source === "project") return gt`Project default`;
+  return source.startsWith("profile:")
+    ? gt`Profile ${{ profile: source.slice("profile:".length) }}`
+    : source;
 }
 
 function OtherRuns({

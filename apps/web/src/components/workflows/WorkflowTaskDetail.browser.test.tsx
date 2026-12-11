@@ -248,6 +248,64 @@ describe("WorkflowTaskDetail", () => {
     expect(onOpenInRuns).toHaveBeenCalledWith("parent");
   });
 
+  it("says in words what each stage was limited to, where its model came from, and what the limit leaves out", async () => {
+    seedGolden();
+    const child = state.details.get("child") as WorkflowRunDetail;
+    state.details.set("child", {
+      ...child,
+      steps: [
+        step("stage-config", {
+          kind: "step",
+          result: {
+            profile: "strict",
+            stages: {
+              planner: {
+                model: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+                modelSource: "profile:strict",
+                instructions: null,
+                mcpServers: {
+                  names: ["docs"],
+                  enforcement: "enforced",
+                  note: "T3's own agent tools stay available.",
+                },
+                skills: { names: [], enforcement: "enforced" },
+              },
+              builder: {
+                model: { instanceId: "claudeAgent", model: "claude-sonnet-5-5" },
+                modelSource: "task",
+                mcpServers: { names: null, enforcement: "inherited" },
+                skills: { names: null, enforcement: "inherited" },
+              },
+            },
+          },
+        }),
+        ...child.steps,
+      ],
+    });
+    await using screen = await render(
+      <WorkflowTaskDetail
+        environmentId={environmentId}
+        runId="parent"
+        onBack={vi.fn()}
+        onOpenRun={vi.fn()}
+        onOpenInRuns={vi.fn()}
+      />,
+    );
+
+    const settings = screen.getByRole("region", { name: "Settings" });
+    await expect.element(settings.getByText("Only docs")).toBeVisible();
+    await expect.element(settings.getByText("None", { exact: true })).toBeVisible();
+    await expect.element(settings.getByText("T3's own agent tools stay available.")).toBeVisible();
+    await expect.element(settings.getByText("Profile strict")).toBeVisible();
+    await expect.element(settings.getByText("Chosen for this task")).toBeVisible();
+    await expect
+      .element(settings.getByText(/Opus 5\.5 \(recorded; thread not loaded\)/))
+      .toBeVisible();
+    await expect
+      .element(settings.getByText("Inherited: as configured in settings").first())
+      .toBeVisible();
+  });
+
   it("opens the live transcript of the active stage and closes it again", async () => {
     seedGolden();
     await using screen = await render(
