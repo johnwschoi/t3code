@@ -21,6 +21,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
 
 import { daily, every, Tick, webhook, WebhookRequest } from "./triggers.ts";
+import { agentTools } from "./agentToolsApi.ts";
 import { issues, pullRequests } from "./forgeApi.ts";
 import { cancel, runs, signalAll, start, withdraw } from "./stepServices.ts";
 import {
@@ -687,6 +688,15 @@ const fakeAgents = () => {
             ...(input.environment === undefined ? {} : { environment: input.environment }),
           };
         }),
+      checkTools: ({ tools }) =>
+        tools.mcpServers?.includes("missing")
+          ? Effect.fail(
+              new WorkflowAgentError({ reason: 'MCP server "missing" is not configured here.' }),
+            )
+          : Effect.succeed({
+              mcpServers: { names: tools.mcpServers ?? null, enforcement: "enforced" as const },
+              skills: { names: tools.skills ?? null, enforcement: "enforced" as const },
+            }),
       result: (started) => {
         const once = (keys: Set<string>) =>
           [...keys].some((key) => started.turnId.endsWith(`/${key}`) && keys.delete(key));
@@ -1543,6 +1553,63 @@ it.effect("a cancelled run ends, and two steps with one name pause their run", (
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "an agent step passes its tool selection to the launch, and checkTools answers a workflow",
+  () =>
+    Effect.gen(function* () {
+      const staged = workflow(
+        "staged",
+        {
+          version: 1,
+          payload: Schema.Struct({ pick: Schema.Array(Schema.String) }),
+          returns: Schema.String,
+        },
+        ({ pick }) =>
+          Effect.gen(function* () {
+            const report = yield* step.try(
+              "check",
+              { returns: Schema.Json },
+              agentTools.check({
+                project: "p1",
+                model: { instanceId: "claudeAgent", model: "m" },
+                tools: { mcpServers: [...pick], skills: [] },
+              }),
+            );
+            if (report.outcome === "failed") return `refused: ${report.reason}`;
+            yield* agent("build", {
+              brief: "Build.",
+              project: "p1",
+              tools: { mcpServers: [...pick], skills: [] },
+            });
+            return "built";
+          }),
+      );
+      const { boot, agents } = yield* harness();
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start(
+            "staged",
+            { pick: ["docs"] },
+            { idempotencyKey: "s1" },
+          );
+          const build = yield* agents.started(runId, "build/0");
+          assert.deepStrictEqual(build.launch?.tools, { mcpServers: ["docs"], skills: [] });
+          yield* agents.end(runId, "build/0", { reply: "ok" });
+          assert.equal((yield* workflows.waitFor(runId, status("completed"))).result, "built");
+          const bad = yield* workflows.start(
+            "staged",
+            { pick: ["missing"] },
+            { idempotencyKey: "s2" },
+          );
+          const refused = yield* workflows.waitFor(bad.runId, status("completed"));
+          assert.include(String(refused.result), 'MCP server "missing" is not configured here.');
+        }),
+        [staged],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect(

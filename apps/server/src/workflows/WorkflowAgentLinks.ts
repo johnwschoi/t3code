@@ -215,6 +215,12 @@ export const make = Effect.gen(function* () {
         reason: "An agent step needs a `project` to start in, or a `thread` to continue.",
       });
     }
+    if (input.launch?.tools !== undefined) {
+      return yield* new WorkflowAgentError({
+        reason:
+          "`tools` cannot be enforced in a linked environment, so a step there cannot take it.",
+      });
+    }
     const projectId = isProjectPath(input.project)
       ? yield* projectAt(environment, input.project)
       : input.project;

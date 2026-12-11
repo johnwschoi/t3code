@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { Activity, DurableDeferred } from "effect/workflow";
 
 import { checkOptions } from "./options.ts";
+import { checkToolSelection } from "./stageTools.ts";
 import { stepReferences } from "./runReferences.ts";
 import {
   claim,
@@ -82,6 +83,7 @@ const AGENT_OPTIONS = [
   "workspace",
   "runtimeMode",
   "interactionMode",
+  "tools",
 ];
 
 // What only shapes a new thread: a continued one keeps its project, machine, model and modes.
@@ -93,6 +95,7 @@ const NEW_THREAD_OPTIONS = [
   "workspace",
   "runtimeMode",
   "interactionMode",
+  "tools",
 ] as const;
 
 /** What the engine needs to see one turn of an agent step through to its end. */
@@ -209,6 +212,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       );
     }
   }
+  if (options.tools !== undefined) checkToolSelection(`agent("${name}")`, options.tools);
   const run = yield* claim(name);
   const agents = yield* WorkflowAgents;
   const outputSchema =
@@ -232,12 +236,14 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   const launch: AgentLaunch | undefined =
     options.workspace === undefined &&
     options.runtimeMode === undefined &&
-    options.interactionMode === undefined
+    options.interactionMode === undefined &&
+    options.tools === undefined
       ? undefined
       : {
           workspace: options.workspace,
           runtimeMode: options.runtimeMode,
           interactionMode: options.interactionMode,
+          tools: options.tools,
         };
   // What the agent's thread touches, its issue and the pull requests it links, is this step's.
   const touches = stepReferences(run.store, run.runId, name);

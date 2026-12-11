@@ -10,6 +10,7 @@ import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import type { StageTools, StageToolsReport } from "./stageTools.ts";
 import type { IssueAddress } from "./WorkflowForge.ts";
 
 export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()(
@@ -34,6 +35,8 @@ export interface AgentLaunch {
   readonly workspace?: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
   readonly runtimeMode?: RuntimeMode | undefined;
   readonly interactionMode?: ProviderInteractionMode | undefined;
+  /** The MCP servers and skills the thread may use. Refused where the harness cannot enforce it. */
+  readonly tools?: StageTools | undefined;
 }
 
 export const AgentTurn = Schema.Struct({
@@ -64,7 +67,7 @@ export type AgentResult = typeof AgentResult.Type;
 /** What a continued thread says to options that only shape a new one. */
 export const launchOnContinue = new WorkflowAgentError({
   reason:
-    "`workspace`, `runtimeMode` and `interactionMode` shape a new thread. A continued `thread` keeps how it started.",
+    "`workspace`, `runtimeMode`, `interactionMode` and `tools` shape a new thread. A continued `thread` keeps how it started.",
 });
 
 /** A project named by its folder instead of its id. */
@@ -95,6 +98,15 @@ export class WorkflowAgents extends Context.Service<
       /** How a new thread starts. Refused with `thread`, which keeps how it started. */
       readonly launch?: AgentLaunch | undefined;
     }) => Effect.Effect<AgentTurn, WorkflowAgentError>;
+    /**
+     * What `start` would do with `tools` for this model in this project, without starting a
+     * thread: the same refusals, and the report of what would be enforced.
+     */
+    readonly checkTools: (input: {
+      readonly project: string;
+      readonly model: AgentModel;
+      readonly tools: StageTools;
+    }) => Effect.Effect<StageToolsReport, WorkflowAgentError>;
     /**
      * Wait for the turn to end and return what it produced. With `quiet`, a turn that ended
      * without the output it owes is waited past: its agent may be waiting to be woken, and

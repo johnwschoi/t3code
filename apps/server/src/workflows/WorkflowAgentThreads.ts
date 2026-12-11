@@ -13,6 +13,7 @@ import {
   subagentResultForRun,
 } from "@t3tools/provider-core/server/subagentProjection";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { listAgentTools } from "../mcp/resolveAgentTools.ts";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Digest from "effect/crypto/Digest";
 import * as Clock from "effect/Clock";
@@ -40,6 +41,7 @@ import {
   WorkflowAgents,
 } from "./WorkflowAgents.ts";
 import { noteReference } from "./runReferences.ts";
+import { resolveStageTools, type StageTools } from "./stageTools.ts";
 import { type IssueAddress, linkedPullRequestReferences, WorkflowForge } from "./WorkflowForge.ts";
 import { withoutRoutineSpans } from "@t3tools/shared/observability";
 
@@ -168,6 +170,44 @@ const make = Effect.gen(function* () {
     return found.value.id;
   });
 
+  // The catalog is read the way the thread tools list is: the provider scans the project folder.
+  const resolveTools = Effect.fn("WorkflowAgentThreads.resolveTools")(function* (
+    projectId: ProjectId,
+    model: { readonly instanceId: ProviderInstanceId },
+    tools: StageTools,
+  ) {
+    const project = yield* projects
+      .getById(projectId)
+      .pipe(Effect.mapError(failed("Could not read the project")));
+    const cwd = Option.isSome(project) ? project.value.workspaceRoot : undefined;
+    if (cwd !== undefined && tools.skills !== undefined) {
+      const scanCwd = yield* projects.workspaceScanDirectory(cwd);
+      yield* providers.refreshWorkspaceSnapshot({ instanceId: model.instanceId, cwd, scanCwd });
+    }
+    const all = yield* providers.getProviders;
+    const provider = all.find((candidate) => candidate.instanceId === model.instanceId);
+    if (provider === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `No provider instance named ${model.instanceId} is configured.`,
+      });
+    }
+    const catalog = listAgentTools({
+      settings: yield* settings.getSettings.pipe(
+        Effect.mapError(failed("Could not read settings")),
+      ),
+      projectId,
+      overrides: undefined,
+      providers: all,
+      cwd,
+    });
+    return resolveStageTools({
+      tools,
+      driver: provider.driver,
+      instanceId: model.instanceId,
+      catalog,
+    });
+  });
+
   const agents = WorkflowAgents.of({
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
@@ -234,6 +274,12 @@ const make = Effect.gen(function* () {
           reason: `Project ${input.project} has no default model. Give the agent step a \`model\`.`,
         });
       }
+      const stageTools =
+        input.launch?.tools === undefined
+          ? undefined
+          : yield* resolveTools(projectId, modelSelection, input.launch.tools);
+      if (stageTools?.ok === false)
+        return yield* new WorkflowAgentError({ reason: stageTools.reason });
       const launched = yield* launches
         .launch({
           commandId,
@@ -244,6 +290,7 @@ const make = Effect.gen(function* () {
           modelSelection,
           runtimeMode: input.launch?.runtimeMode ?? defaults.defaultRuntimeMode,
           interactionMode: input.launch?.interactionMode ?? "default",
+          ...(stageTools?.overrides === undefined ? {} : { toolOverrides: stageTools.overrides }),
           workspaceStrategy: input.launch?.workspace ?? { type: "root" },
           initialMessage: { messageId, text: input.prompt, attachments: [], ...outputSchema },
           createdBy: "system",
@@ -261,6 +308,16 @@ const make = Effect.gen(function* () {
       }
       yield* showIssue(input.issue, launched.threadId);
       return { threadId: launched.threadId, turnId: run.id };
+    }),
+    checkTools: Effect.fn("WorkflowAgentThreads.checkTools")(function* (input) {
+      const projectId = yield* projectIdOf(input.project);
+      const resolved = yield* resolveTools(
+        projectId,
+        { instanceId: ProviderInstanceId.make(input.model.instanceId) },
+        input.tools,
+      );
+      if (!resolved.ok) return yield* new WorkflowAgentError({ reason: resolved.reason });
+      return resolved.report;
     }),
     result: Effect.fn("WorkflowAgentThreads.result")(function* (turn, options) {
       const environment = elsewhere(turn.environment);
@@ -372,6 +429,9 @@ const make = Effect.gen(function* () {
   return WorkflowAgents.of({
     start: Effect.fnUntraced(function* (input) {
       return yield* withoutRoutineSpans(agents.start(input));
+    }),
+    checkTools: Effect.fn("WorkflowAgents.checkTools")(function* (input) {
+      return yield* agents.checkTools(input);
     }),
     result: Effect.fnUntraced(function* (turn, options) {
       return yield* withoutRoutineSpans(agents.result(turn, options));
