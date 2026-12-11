@@ -4854,6 +4854,8 @@ const workflowStep: WorkflowStep = {
   endedAt: "2026-11-01T00:01:00.000Z",
 };
 
+const workflowRunInput = { body: "private webhook payload" };
+
 /** A client for the workflow RPCs whose session holds `scopes`; `calls` records what reached the service. */
 const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
@@ -4878,13 +4880,14 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
         ] as never),
     }),
     Layer.mock(Workflows.Workflows)({
-      get: (runId) =>
+      get: (runId, options) =>
         runId === workflowRun.runId
           ? Effect.succeed({
               run: workflowRun,
               steps: [workflowStep],
               references: [],
               questions: [],
+              ...(options?.includeInput === true ? { input: workflowRunInput } : {}),
             })
           : Effect.fail(new Workflows.WorkflowRunNotFoundError({ runId })),
       answer: (runId, name, value, answeredBy) =>
@@ -5021,7 +5024,9 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
     const calls: Array<unknown> = [];
     const client = yield* makeWorkflowClient([AuthOrchestrationReadScope], calls);
 
-    assert.equal((yield* client[WS_METHODS.workflowsGet]({ runId: "run-1" })).run.runId, "run-1");
+    const detail = yield* client[WS_METHODS.workflowsGet]({ runId: "run-1" });
+    assert.equal(detail.run.runId, "run-1");
+    assert.notProperty(detail, "input");
     const refused = yield* Effect.all([
       client[WS_METHODS.workflowsAnswer]({ runId: "run-1", name: "approve", choice: "yes" }).pipe(
         Effect.flip,
@@ -5034,6 +5039,18 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("a session that may operate workflows is the one that gets a run's input", () =>
+  Effect.gen(function* () {
+    const client = yield* makeWorkflowClient(
+      [AuthOrchestrationReadScope, AuthOrchestrationOperateScope],
+      [],
+    );
+    assert.deepEqual((yield* client[WS_METHODS.workflowsGet]({ runId: "run-1" })).input, {
+      body: "private webhook payload",
+    });
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

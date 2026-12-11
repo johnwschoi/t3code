@@ -141,7 +141,10 @@ export class Workflows extends Context.Service<
       name: string,
       options: { readonly by: string; readonly reason?: string | undefined },
     ) => Effect.Effect<"withdrawn" | "not_open", WorkflowError>;
-    readonly get: (runId: string) => Effect.Effect<
+    readonly get: (
+      runId: string,
+      options?: { readonly includeInput?: boolean },
+    ) => Effect.Effect<
       {
         readonly run: WorkflowStore.WorkflowRun;
         readonly steps: ReadonlyArray<WorkflowStore.WorkflowStep>;
@@ -149,7 +152,10 @@ export class Workflows extends Context.Service<
         /** Its open questions. */
         readonly questions: ReadonlyArray<WorkflowQuestion>;
         readonly children?: ReadonlyArray<WorkflowStore.WorkflowRun>;
-        /** What the run was started with. */
+        /**
+         * What the run was started with, which can hold a webhook's body or other private text.
+         * Present only when the caller asks for it, so a caller that may not see it never does.
+         */
         readonly input?: Schema.Json;
       },
       WorkflowRunNotFoundError | WorkflowInputError

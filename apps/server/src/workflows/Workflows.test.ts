@@ -1237,9 +1237,11 @@ it.effect(
           assert.equal(yield* journal, 0);
           const again = yield* workflows.start("flaky", { id: "a" }, { idempotencyKey: "a" });
           assert.equal(again.runId, runId);
-          const detail = yield* workflows.get(runId);
+          const detail = yield* workflows.get(runId, { includeInput: true });
           assert.equal(detail.run.status, "completed");
           assert.deepStrictEqual(detail.input, { id: "a" });
+          // A caller that does not ask for the input never gets it.
+          assert.notProperty(yield* workflows.get(runId), "input");
         }),
       );
       assert.deepStrictEqual(yield* Ref.get(counts), { before: 1, flaky: 1 });

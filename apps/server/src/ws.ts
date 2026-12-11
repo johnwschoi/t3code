@@ -3159,8 +3159,13 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSubscribe]: (input) =>
           input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
         [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
+        // A run's input can hold a webhook's body, so only an operate-scoped session gets it.
         [WS_METHODS.workflowsGet]: (input) =>
-          workflows.get(input.runId).pipe(Effect.mapError(toWorkflowRequestError)),
+          workflows
+            .get(input.runId, {
+              includeInput: currentSession.scopes.includes(AuthOrchestrationOperateScope),
+            })
+            .pipe(Effect.mapError(toWorkflowRequestError)),
         [WS_METHODS.workflowsAbout]: (input) =>
           workflows.about(input).pipe(Effect.mapError(toWorkflowRequestError)),
         [WS_METHODS.workflowsAnswer]: (input) =>
