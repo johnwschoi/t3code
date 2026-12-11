@@ -1227,7 +1227,9 @@ it.effect(
           assert.equal(yield* journal, 0);
           const again = yield* workflows.start("flaky", { id: "a" }, { idempotencyKey: "a" });
           assert.equal(again.runId, runId);
-          assert.equal((yield* workflows.get(runId)).run.status, "completed");
+          const detail = yield* workflows.get(runId);
+          assert.equal(detail.run.status, "completed");
+          assert.deepStrictEqual(detail.input, { id: "a" });
         }),
       );
       assert.deepStrictEqual(yield* Ref.get(counts), { before: 1, flaky: 1 });

@@ -50,9 +50,13 @@ const EVERY_WORKFLOW = "";
 export function WorkflowBoard({
   environmentId,
   onOpenRun,
+  onOpenInRuns = onOpenRun,
 }: {
   readonly environmentId: EnvironmentId;
+  /** A card was picked: show that task. */
   readonly onOpenRun: (runId: string) => void;
+  /** A card's choice needs a reason, which is written in the run itself. */
+  readonly onOpenInRuns?: (runId: string) => void;
 }) {
   const gt = useGT();
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
@@ -189,6 +193,7 @@ export function WorkflowBoard({
                           nowMs={nowMs}
                           environmentId={environmentId}
                           onOpen={() => onOpenRun(node.run.runId)}
+                          onOpenInRuns={() => onOpenInRuns(node.run.runId)}
                         />
                       </li>
                     ))}
@@ -209,12 +214,14 @@ function BoardCard({
   nowMs,
   environmentId,
   onOpen,
+  onOpenInRuns,
 }: {
   readonly node: WorkflowRunNode;
   readonly column: WorkflowBoardColumn;
   readonly nowMs: number;
   readonly environmentId: EnvironmentId;
   readonly onOpen: () => void;
+  readonly onOpenInRuns: () => void;
 }) {
   const m = useMessages();
   const phase = useWorkflowRunPhase(node, nowMs);
@@ -273,7 +280,7 @@ function BoardCard({
         <WorkflowRunTrack node={node} />
       </button>
       {action === null ? null : (
-        <WorkflowBoardActions environmentId={environmentId} action={action} onOpen={onOpen} />
+        <WorkflowBoardActions environmentId={environmentId} action={action} onOpen={onOpenInRuns} />
       )}
     </div>
   );

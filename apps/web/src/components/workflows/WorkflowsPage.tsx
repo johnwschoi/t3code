@@ -33,6 +33,7 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import { WorkflowBoard } from "./WorkflowBoard";
+import { WorkflowTaskDetail } from "./WorkflowTaskDetail";
 import { WorkflowInbox } from "./WorkflowInbox";
 import {
   activeWorkflowPaneTab,
@@ -126,6 +127,19 @@ export function WorkflowsPage() {
       search: { ...env, ...scopeView, run: runId },
       replace: true,
     }).then(() => go({ ...env, ...scopeView, run: runId, detail: "run" }));
+  };
+  // A task opened from the Board is a step Back undoes, the same way.
+  const taskFrom = useRef<number | null>(null);
+  const openTask = (runId: string) => {
+    taskFrom.current = router.state.location.state.__TSR_index;
+    go({ ...env, view: "board", run: runId });
+  };
+  const closeTask = () => {
+    const from = taskFrom.current;
+    taskFrom.current = null;
+    if (from !== null && router.state.location.state.__TSR_index === from + 1) {
+      router.history.back();
+    } else select({ ...env, view: "board" });
   };
   const closeRunDetail = () => {
     const from = runDetailFrom.current;
@@ -398,11 +412,21 @@ export function WorkflowsPage() {
               title={gt`No environment connected`}
               description={gt`Connect an environment to see its workflow runs.`}
             />
+          ) : board && search.run !== undefined ? (
+            <WorkflowTaskDetail
+              key={`${environmentId}:${search.run}`}
+              environmentId={environmentId}
+              runId={search.run}
+              onBack={closeTask}
+              onOpenRun={openTask}
+              onOpenInRuns={(runId) => go({ ...env, run: runId })}
+            />
           ) : board ? (
             <WorkflowBoard
               key={environmentId}
               environmentId={environmentId}
-              onOpenRun={(runId) => go({ ...env, run: runId })}
+              onOpenRun={openTask}
+              onOpenInRuns={(runId) => go({ ...env, run: runId })}
             />
           ) : (
             <WorkflowInbox

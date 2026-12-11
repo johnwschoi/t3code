@@ -1555,6 +1555,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         references: yield* store.references(runId),
         questions: yield* questionsOf(yield* store.requestsOf([runId])),
         ...(children.length === 0 ? {} : { children: children.map(toRun) }),
+        ...(row.input_json === null ? {} : { input: WorkflowStore.jsonValue(row.input_json) }),
         steps: steps.map((step) => ({
           name: step.name,
           kind: step.kind,

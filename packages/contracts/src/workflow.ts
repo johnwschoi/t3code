@@ -390,6 +390,8 @@ export const WorkflowRunDetail = Schema.Struct({
   questions: Schema.optional(Schema.Array(WorkflowQuestion)),
   /** Summaries of the runs it directly invoked, including runs the list leaves out. */
   children: Schema.optional(Schema.Array(WorkflowRun)),
+  /** What the run was started with. Absent from an older server, and for a run with no input. */
+  input: Schema.optional(Schema.Json),
 });
 export type WorkflowRunDetail = typeof WorkflowRunDetail.Type;
 
