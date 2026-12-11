@@ -112,6 +112,13 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
         turnId: input.key,
       });
     }),
+    // A selection is always accepted: there are no MCP servers or skills here to refuse it for.
+    checkTools: Effect.fn("gradeWorkflow.agents.checkTools")(function* ({ tools }) {
+      return yield* Effect.succeed({
+        mcpServers: { names: tools.mcpServers ?? null, enforcement: "enforced" as const },
+        skills: { names: tools.skills ?? null, enforcement: "enforced" as const },
+      });
+    }),
     result: Effect.fn("gradeWorkflow.agents.result")(function* (turn) {
       return yield* Effect.succeed({
         ending: "completed" as const,
