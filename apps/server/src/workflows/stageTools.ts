@@ -7,16 +7,17 @@ export interface StageTools {
 }
 
 /** What a step's selection came to: the names left on, or null where settings still decide. */
-export interface StageToolsReport {
+// Type aliases, not interfaces: a step can return a report as it is, which needs it to be Json.
+export type StageToolsReport = {
   readonly mcpServers: ToolReport;
   readonly skills: ToolReport;
-}
-export interface ToolReport {
+};
+export type ToolReport = {
   readonly names: ReadonlyArray<string> | null;
   readonly enforcement: "enforced" | "inherited";
   /** What the switches do not cover, which stays available to the agent. */
   readonly note?: string;
-}
+};
 
 const MCP_NOTE =
   "Covers the MCP servers configured in T3 settings. T3's own agent tools and the harness's built-in tools stay available.";

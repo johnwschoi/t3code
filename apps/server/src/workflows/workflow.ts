@@ -92,6 +92,12 @@ export type InRun =
   | WorkflowEngine.WorkflowEngine
   | WorkflowEngine.WorkflowInstance;
 
+/**
+ * What the code of a `step` may require: what the step provides, and the agents of the run it
+ * is in, which `step` returns to `InRun`.
+ */
+export type InStepCode = InStep | WorkflowAgents;
+
 /** Takes `name` for one step of the run. Step results and the step list are both kept by name. */
 export const claim = (name: string, internal = false) =>
   Effect.flatMap(RunContext, (run) => {
@@ -192,12 +198,12 @@ const untypedResult = (value: unknown): Effect.Effect<Schema.Json> => {
  * One journaled action of the step `name`: it happens once, and a replay returns what it stored.
  * A failure marks the step failed and pauses the run here; resuming the run executes it again.
  */
-export const journaled = <A, I, E>(
+export const journaled = <A, I, E, R = never>(
   run: RunContext["Service"],
   name: string,
   action: string,
   returns: Schema.Codec<A, I>,
-  execute: Effect.Effect<A, E>,
+  execute: Effect.Effect<A, E, R>,
   // The run waits for a person after this fails, not for `resumeAfter`.
   held = false,
 ) => {
@@ -278,7 +284,7 @@ export const step = Object.assign(
   <A, I, E>(
     name: string,
     options: { readonly returns: Schema.Codec<A, I>; readonly retry?: StepRetry },
-    code: Effect.Effect<A, E, InStep>,
+    code: Effect.Effect<A, E, InStepCode>,
   ): Effect.Effect<A, never, InRun> => {
     checkStepOptions(`step("${name}")`, options);
     return Effect.orDie(stepAs(claim(name), name, options, code));
@@ -288,7 +294,7 @@ export const step = Object.assign(
     try: <A, I, E>(
       name: string,
       options: { readonly returns: Schema.Codec<A, I>; readonly retry?: StepRetry },
-      code: Effect.Effect<A, E, InStep>,
+      code: Effect.Effect<A, E, InStepCode>,
     ): Effect.Effect<StepAttempt<A>, never, InRun> => {
       checkStepOptions(`step.try("${name}")`, options);
       return Effect.orDie(
@@ -319,10 +325,11 @@ const stepAs = <A, I, X, E>(
   claimed: Effect.Effect<RunContext["Service"], never, InRun>,
   name: string,
   options: { readonly returns: Schema.Codec<A, I>; readonly retry?: StepRetry | undefined },
-  code: Effect.Effect<X, E, InStep>,
+  code: Effect.Effect<X, E, InStepCode>,
   // What the step makes of its tries: by default their value, or their failure.
-  settle: (tried: Effect.Effect<X, E>) => Effect.Effect<A, E> = (tried) =>
-    tried as unknown as Effect.Effect<A, E>,
+  settle: (tried: Effect.Effect<X, E, WorkflowAgents>) => Effect.Effect<A, E, WorkflowAgents> = (
+    tried,
+  ) => tried as unknown as Effect.Effect<A, E, WorkflowAgents>,
 ): Effect.Effect<A, StepFailed, InRun> =>
   Effect.flatMap(claimed, (run) => {
     const retry = options.retry ?? DEFAULT_RETRY;

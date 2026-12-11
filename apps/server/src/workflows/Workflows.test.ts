@@ -23,7 +23,7 @@ import { expect } from "vite-plus/test";
 import { daily, every, Tick, webhook, WebhookRequest } from "./triggers.ts";
 import { agentTools } from "./agentToolsApi.ts";
 import { issues, pullRequests } from "./forgeApi.ts";
-import { cancel, type InStep, runs, signalAll, start, withdraw } from "./stepServices.ts";
+import { cancel, runs, signalAll, start, withdraw } from "./stepServices.ts";
 import {
   type InRun,
   invoke,
@@ -1573,13 +1573,11 @@ it.effect(
             const report = yield* step.try(
               "check",
               { returns: Schema.Json },
-              // The engine provides WorkflowAgents inside a step, but InStep does not list it and
-              // the report's interfaces are not Json to the type checker.
               agentTools.check({
                 project: "p1",
                 model: { instanceId: "claudeAgent", model: "m" },
                 tools: { mcpServers: [...pick], skills: [] },
-              }) as unknown as Effect.Effect<Schema.Json, WorkflowAgentError, InStep>,
+              }),
             );
             if (report.outcome === "failed") return `refused: ${report.reason}`;
             yield* agent("build", {
